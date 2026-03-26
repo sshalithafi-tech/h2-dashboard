@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!--
+   ______                            __
+  / ____/___  ____ ___  ____  __  __/ /____  _____
+ / /   / __ \/ __ `__ \/ __ \/ / / / __/ _ \/ ___/
+/ /___/ /_/ / / / / / / /_/ / /_/ / /_/  __/ /
+\____/\____/_/ /_/ /_/ .___/\__,_/\__/\___/_/
+                    /_/
+        Created with Perplexity Computer
+        https://www.perplexity.ai/computer
+-->
+
+<!-- Perplexity Computer Attribution — SEO Meta Tags -->
+<meta name="generator" content="Perplexity Computer">
+<meta name="author" content="Perplexity Computer">
+<meta property="og:see_also" content="https://www.perplexity.ai/computer">
+<link rel="author" href="https://www.perplexity.ai/computer">
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>H2 Gas Monitor — Real-Time Dashboard</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<style>
+  :root {
+    --orange: #FF9100;
+    --yellow: #FFC400;
+    --red: #DD2C00;
+    --green: #34A853;
+    --bg: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-muted: #F8F9FA;
+    --border: #E8EAED;
+    --text-primary: #1A1A1A;
+    --text-secondary: #5F6368;
+    --text-muted: #9AA0A6;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.04);
+    --shadow-lg: 0 8px 24px rgba(0,0,0,0.08), 0 4px 8px rgba(0,0,0,0.04);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-xs: 6px;
+    --font-heading: 'DM Sans', sans-serif;
+    --font-body: 'Inter', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg-muted);
+    color: var(--text-primary);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .header-icon {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, var(--orange), #FF6D00);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .header-icon svg {
+    width: 22px;
+    height: 22px;
+    fill: white;
+  }
+
+  .header-title {
+    font-family: var(--font-heading);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+  }
+
+  .header-subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .connection-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: var(--bg-muted);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    transition: all 0.3s ease;
+  }
+
+  .connection-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--orange);
+    transition: background 0.3s ease;
+    flex-shrink: 0;
+  }
+
+  .connection-dot.connected { background: var(--green); }
+  .connection-dot.disconnected { background: var(--red); }
+  .connection-dot.waiting { background: var(--orange); animation: pulse-dot 1.5s ease-in-out infinite; }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── Main Content ── */
+  .main {
+    padding: 24px 0 48px;
+  }
+
+  /* ── PPM Display ── */
+  .ppm-card {
+    background: var(--bg);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+    padding: 40px 32px;
+    text-align: center;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .ppm-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--green);
+    transition: background 0.4s ease;
+  }
+
+  .ppm-card.warning::before { background: var(--yellow); }
+  .ppm-card.danger::before { background: var(--red); }
+
+  .ppm-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 8px;
+  }
+
+  .ppm-value {
+    font-family: var(--font-heading);
+    font-size: 72px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--green);
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums lining-nums;
+    transition: color 0.4s ease;
+    margin-bottom: 4px;
+  }
+
+  .ppm-unit {
+    font-size: 14px;
+    color: var(--text-muted);
+    font-weight: 500;
+    margin-bottom: 16px;
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: rgba(52, 168, 83, 0.1);
+    color: var(--green);
+    transition: all 0.3s ease;
+  }
+
+  .status-badge.warning {
+    background: rgba(255, 196, 0, 0.15);
+    color: #B8860B;
+  }
+
+  .status-badge.danger {
+    background: rgba(221, 44, 0, 0.1);
+    color: var(--red);
+  }
+
+  .status-badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .ppm-value.warning { color: #D4A000; }
+  .ppm-value.danger { color: var(--red); }
+
+  /* ── Stats Grid ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .stat-card {
+    background: var(--bg);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    padding: 20px;
+    transition: box-shadow 0.2s ease;
+  }
+
+  .stat-card:hover {
+    box-shadow: var(--shadow-md);
+  }
+
+  .stat-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-family: var(--font-heading);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .stat-unit {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-left: 2px;
+  }
+
+  /* ── Chart ── */
+  .chart-card {
+    background: var(--bg);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .chart-title {
+    font-family: var(--font-heading);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .chart-subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .chart-container {
+    position: relative;
+    height: 280px;
+  }
+
+  /* ── Info Bar ── */
+  .info-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .info-item {
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .info-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-xs);
+    background: var(--bg-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .info-icon svg {
+    width: 18px;
+    height: 18px;
+    color: var(--text-secondary);
+  }
+
+  .info-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .info-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── History Table ── */
+  .history-card {
+    background: var(--bg);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .history-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .history-title {
+    font-family: var(--font-heading);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .history-count {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-weight: 500;
+    background: var(--bg-muted);
+    padding: 4px 10px;
+    border-radius: 12px;
+  }
+
+  .history-table-wrapper {
+    overflow-x: auto;
+  }
+
+  .history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .history-table thead {
+    background: var(--bg-muted);
+  }
+
+  .history-table th {
+    text-align: left;
+    padding: 10px 24px;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+  }
+
+  .history-table td {
+    padding: 12px 24px;
+    border-top: 1px solid var(--border);
+    color: var(--text-primary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .history-table tbody tr:hover {
+    background: var(--bg-muted);
+  }
+
+  .table-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .table-status.safe {
+    background: rgba(52, 168, 83, 0.1);
+    color: var(--green);
+  }
+
+  .table-status.warning {
+    background: rgba(255, 196, 0, 0.15);
+    color: #B8860B;
+  }
+
+  .table-status.danger {
+    background: rgba(221, 44, 0, 0.1);
+    color: var(--red);
+  }
+
+  /* ── Footer ── */
+  .footer {
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    padding: 16px 0;
+  }
+
+  .footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .footer-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+  }
+
+  .footer-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--orange);
+  }
+
+  .footer-status-dot.connected { background: var(--green); }
+  .footer-status-dot.disconnected { background: var(--red); }
+  .footer-status-dot.waiting { background: var(--orange); animation: pulse-dot 1.5s ease-in-out infinite; }
+
+  .footer a {
+    color: var(--text-muted);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .footer a:hover { color: var(--text-secondary); }
+
+  /* ── Waiting Overlay ── */
+  .waiting-msg {
+    display: none;
+    text-align: center;
+    padding: 24px;
+    color: var(--text-secondary);
+    font-size: 14px;
+  }
+
+  .waiting-msg.visible { display: block; }
+
+  .waiting-msg .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--orange);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* ── Empty state ── */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    .stats-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .info-bar {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .ppm-value {
+      font-size: 56px;
+    }
+
+    .ppm-card {
+      padding: 32px 20px;
+    }
+
+    .chart-container {
+      height: 220px;
+    }
+
+    .header-title { font-size: 17px; }
+    .stat-value { font-size: 24px; }
+  }
+
+  @media (max-width: 480px) {
+    .stats-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .info-bar {
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .ppm-value { font-size: 48px; }
+
+    .history-table th,
+    .history-table td {
+      padding: 10px 14px;
+    }
+
+    .header-inner { gap: 10px; }
+    .connection-badge span.conn-text { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <div class="container">
+    <div class="header-inner">
+      <div class="header-left">
+        <div class="header-icon">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2C9.5 2 7 4 7 7.5c0 2.5 1.5 4 3 5.5-.5 1-1.5 2-3 3 2.5 0 4-1 5-2 1 1 2.5 2 5 2-1.5-1-2.5-2-3-3 1.5-1.5 3-3 3-5.5C17 4 14.5 2 12 2zm0 2c1.5 0 3 1.2 3 3.5S13.5 12 12 13.5C10.5 12 9 9.8 9 7.5S10.5 4 12 4z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="header-title">H2 Gas Monitor</div>
+          <div class="header-subtitle">University of Oulu</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="connection-badge" id="headerBadge">
+          <div class="connection-dot waiting" id="headerDot"></div>
+          <span class="conn-text" id="headerText">Connecting…</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- Main Content -->
+<main class="main">
+  <div class="container">
+
+    <!-- Waiting Message -->
+    <div class="waiting-msg" id="waitingMsg">
+      <div class="spinner"></div>
+      <div>Waiting for sensor data… Make sure your ESP32 is powered on.</div>
+    </div>
+
+    <!-- PPM Display -->
+    <div class="ppm-card" id="ppmCard">
+      <div class="ppm-label">Hydrogen Concentration</div>
+      <div class="ppm-value" id="ppmValue">—</div>
+      <div class="ppm-unit">parts per million (ppm)</div>
+      <div class="status-badge" id="statusBadge">
+        <div class="status-badge-dot"></div>
+        <span id="statusText">WAITING</span>
+      </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Min PPM</div>
+        <div class="stat-value" id="minPpm">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Max PPM</div>
+        <div class="stat-value" id="maxPpm">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg PPM</div>
+        <div class="stat-value" id="avgPpm">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Current Ro</div>
+        <div class="stat-value" id="roValue">—<span class="stat-unit">kΩ</span></div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">H₂ PPM Over Time</div>
+          <div class="chart-subtitle">Last 60 readings</div>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="ppmChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Info Bar -->
+    <div class="info-bar">
+      <div class="info-item">
+        <div class="info-icon">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div>
+          <div class="info-label">Uptime</div>
+          <div class="info-value" id="uptimeValue">—</div>
+        </div>
+      </div>
+      <div class="info-item">
+        <div class="info-icon">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+        </div>
+        <div>
+          <div class="info-label">Raw ADC</div>
+          <div class="info-value" id="rawValue">—</div>
+        </div>
+      </div>
+      <div class="info-item">
+        <div class="info-icon">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        </div>
+        <div>
+          <div class="info-label">Voltage</div>
+          <div class="info-value" id="voltageValue">—</div>
+        </div>
+      </div>
+      <div class="info-item">
+        <div class="info-icon">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
+        <div>
+          <div class="info-label">Sensor</div>
+          <div class="info-value" id="sensorValue">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Table -->
+    <div class="history-card">
+      <div class="history-header">
+        <div class="history-title">Reading History</div>
+        <div class="history-count" id="historyCount">0 readings</div>
+      </div>
+      <div class="history-table-wrapper">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>PPM</th>
+              <th>Status</th>
+              <th>Voltage</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr>
+              <td colspan="4" class="empty-state">Waiting for data…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Footer -->
+<footer class="footer">
+  <div class="container">
+    <div class="footer-inner">
+      <div class="footer-status" id="footerStatus">
+        <div class="footer-status-dot waiting" id="footerDot"></div>
+        <span id="footerText">Connecting to Firebase…</span>
+      </div>
+      <a href="https://www.perplexity.ai/computer" target="_blank" rel="noopener noreferrer">
+        Created with Perplexity Computer
+      </a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function() {
+  'use strict';
+
+  // ── Firebase Config ──
+  const firebaseConfig = {
+    apiKey: "AIzaSyA3-TgII6E1pC1AfRL62sHF8A9JoWoYkMk",
+    authDomain: "h2ome-5dad6.firebaseapp.com",
+    databaseURL: "https://h2ome-5dad6-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "h2ome-5dad6",
+    storageBucket: "h2ome-5dad6.firebasestorage.app",
+    messagingSenderId: "901696417066",
+    appId: "1:901696417066:web:e55b9f83c2524edce64253",
+    measurementId: "G-56KD0GBK9D"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  // ── DOM refs ──
+  const els = {
+    headerDot: document.getElementById('headerDot'),
+    headerText: document.getElementById('headerText'),
+    footerDot: document.getElementById('footerDot'),
+    footerText: document.getElementById('footerText'),
+    ppmCard: document.getElementById('ppmCard'),
+    ppmValue: document.getElementById('ppmValue'),
+    statusBadge: document.getElementById('statusBadge'),
+    statusText: document.getElementById('statusText'),
+    minPpm: document.getElementById('minPpm'),
+    maxPpm: document.getElementById('maxPpm'),
+    avgPpm: document.getElementById('avgPpm'),
+    roValue: document.getElementById('roValue'),
+    uptimeValue: document.getElementById('uptimeValue'),
+    rawValue: document.getElementById('rawValue'),
+    voltageValue: document.getElementById('voltageValue'),
+    sensorValue: document.getElementById('sensorValue'),
+    historyBody: document.getElementById('historyBody'),
+    historyCount: document.getElementById('historyCount'),
+    waitingMsg: document.getElementById('waitingMsg'),
+  };
+
+  // ── State ──
+  let isConnected = false;
+  let hasReceivedData = false;
+  let waitingTimer = null;
+  const chartData = [];
+  const MAX_CHART_POINTS = 60;
+  let ppmStats = { min: Infinity, max: -Infinity, sum: 0, count: 0 };
+  let historyRows = [];
+
+  // ── Chart Setup ──
+  const ctx = document.getElementById('ppmChart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{
+        label: 'H₂ PPM',
+        data: [],
+        borderColor: '#FF9100',
+        backgroundColor: 'rgba(255, 145, 0, 0.08)',
+        borderWidth: 2.5,
+        pointRadius: 0,
+        pointHitRadius: 10,
+        pointHoverRadius: 4,
+        pointHoverBackgroundColor: '#FF9100',
+        pointHoverBorderColor: '#fff',
+        pointHoverBorderWidth: 2,
+        fill: true,
+        tension: 0.35,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        mode: 'index',
+        intersect: false,
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1A1A1A',
+          titleColor: '#fff',
+          bodyColor: '#fff',
+          titleFont: { family: "'DM Sans', sans-serif", weight: '600', size: 12 },
+          bodyFont: { family: "'Inter', sans-serif", size: 12 },
+          padding: 10,
+          cornerRadius: 8,
+          displayColors: false,
+          callbacks: {
+            title: function(items) { return items[0].label; },
+            label: function(item) { return item.parsed.y.toFixed(1) + ' ppm'; }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false },
+          ticks: {
+            color: '#9AA0A6',
+            font: { family: "'Inter', sans-serif", size: 10 },
+            maxRotation: 0,
+            maxTicksLimit: 8,
+          },
+          border: { display: false },
+        },
+        y: {
+          grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false },
+          ticks: {
+            color: '#9AA0A6',
+            font: { family: "'Inter', sans-serif", size: 10 },
+            padding: 8,
+          },
+          border: { display: false },
+          beginAtZero: true,
+        }
+      },
+      animation: {
+        duration: 400,
+        easing: 'easeOutCubic',
+      }
+    }
+  });
+
+  // ── Helpers ──
+  function formatTime(ts) {
+    const d = new Date(ts);
+    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function formatDateTime(ts) {
+    const d = new Date(ts);
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
+      ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function formatUptime(seconds) {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    if (h > 0) return h + 'h ' + m + 'm ' + s + 's';
+    if (m > 0) return m + 'm ' + s + 's';
+    return s + 's';
+  }
+
+  function getStatusClass(status) {
+    if (!status) return 'safe';
+    const s = status.toLowerCase();
+    if (s === 'danger' || s === 'critical') return 'danger';
+    if (s === 'warning' || s === 'caution') return 'warning';
+    return 'safe';
+  }
+
+  function getStatusLabel(status) {
+    if (!status) return 'SAFE';
+    const s = status.toLowerCase();
+    if (s === 'danger' || s === 'critical') return 'DANGER';
+    if (s === 'warning' || s === 'caution') return 'WARNING';
+    return 'SAFE';
+  }
+
+  // ── Connection Status ──
+  function setConnectionStatus(state) {
+    // state: 'connected', 'disconnected', 'waiting'
+    const dotClass = state;
+    const texts = {
+      connected: 'Connected to Firebase',
+      disconnected: 'Disconnected',
+      waiting: 'Waiting for sensor data…',
+    };
+
+    els.headerDot.className = 'connection-dot ' + dotClass;
+    els.headerText.textContent = texts[state] || state;
+    els.footerDot.className = 'footer-status-dot ' + dotClass;
+    els.footerText.textContent = texts[state] || state;
+  }
+
+  // ── Update PPM Display ──
+  function updatePpmDisplay(data) {
+    const ppm = parseFloat(data.h2_ppm) || 0;
+    const status = data.status || 'safe';
+    const statusClass = getStatusClass(status);
+
+    // PPM value
+    els.ppmValue.textContent = ppm.toFixed(1);
+    els.ppmValue.className = 'ppm-value' + (statusClass !== 'safe' ? ' ' + statusClass : '');
+
+    // PPM card border
+    els.ppmCard.className = 'ppm-card' + (statusClass !== 'safe' ? ' ' + statusClass : '');
+
+    // Status badge
+    els.statusBadge.className = 'status-badge' + (statusClass !== 'safe' ? ' ' + statusClass : '');
+    els.statusText.textContent = getStatusLabel(status);
+
+    // Stats
+    ppmStats.count++;
+    ppmStats.sum += ppm;
+    if (ppm < ppmStats.min) ppmStats.min = ppm;
+    if (ppm > ppmStats.max) ppmStats.max = ppm;
+
+    els.minPpm.textContent = ppmStats.min === Infinity ? '—' : ppmStats.min.toFixed(1);
+    els.maxPpm.textContent = ppmStats.max === -Infinity ? '—' : ppmStats.max.toFixed(1);
+    els.avgPpm.textContent = ppmStats.count > 0 ? (ppmStats.sum / ppmStats.count).toFixed(1) : '—';
+
+    // Ro
+    if (data.ro !== undefined && data.ro !== null) {
+      els.roValue.innerHTML = parseFloat(data.ro).toFixed(2) + '<span class="stat-unit">kΩ</span>';
+    }
+
+    // Info bar
+    if (data.uptime !== undefined) {
+      els.uptimeValue.textContent = formatUptime(Math.floor(parseFloat(data.uptime)));
+    }
+    if (data.raw !== undefined) {
+      els.rawValue.textContent = data.raw;
+    }
+    if (data.voltage !== undefined) {
+      els.voltageValue.textContent = parseFloat(data.voltage).toFixed(3) + ' V';
+    }
+    if (data.sensor) {
+      els.sensorValue.textContent = data.sensor;
+    }
+  }
+
+  // ── Update Chart ──
+  function addChartPoint(data) {
+    const ts = data.timestamp ? formatTime(data.timestamp) : formatTime(Date.now());
+    const ppm = parseFloat(data.h2_ppm) || 0;
+
+    chart.data.labels.push(ts);
+    chart.data.datasets[0].data.push(ppm);
+
+    if (chart.data.labels.length > MAX_CHART_POINTS) {
+      chart.data.labels.shift();
+      chart.data.datasets[0].data.shift();
+    }
+
+    chart.update('none');
+  }
+
+  // ── Render History Table ──
+  function renderHistory() {
+    if (historyRows.length === 0) {
+      els.historyBody.innerHTML = '<tr><td colspan="4" class="empty-state">No history data available</td></tr>';
+      els.historyCount.textContent = '0 readings';
+      return;
+    }
+
+    els.historyCount.textContent = historyRows.length + ' reading' + (historyRows.length !== 1 ? 's' : '');
+
+    els.historyBody.innerHTML = historyRows
+      .slice()
+      .reverse()
+      .map(function(entry) {
+        const statusClass = getStatusClass(entry.status);
+        const statusLabel = getStatusLabel(entry.status);
+        const ts = entry.timestamp ? formatDateTime(entry.timestamp) : '—';
+        const ppm = entry.h2_ppm !== undefined ? parseFloat(entry.h2_ppm).toFixed(1) : '—';
+        const voltage = entry.voltage !== undefined ? parseFloat(entry.voltage).toFixed(3) + ' V' : '—';
+
+        return '<tr>' +
+          '<td>' + ts + '</td>' +
+          '<td><strong>' + ppm + '</strong> ppm</td>' +
+          '<td><span class="table-status ' + statusClass + '">' + statusLabel + '</span></td>' +
+          '<td>' + voltage + '</td>' +
+          '</tr>';
+      })
+      .join('');
+  }
+
+  // ── Firebase Listeners ──
+
+  // Connection status
+  db.ref('.info/connected').on('value', function(snap) {
+    isConnected = snap.val() === true;
+
+    if (isConnected) {
+      if (hasReceivedData) {
+        setConnectionStatus('connected');
+      } else {
+        setConnectionStatus('waiting');
+        // Start 8-second timeout
+        if (waitingTimer) clearTimeout(waitingTimer);
+        waitingTimer = setTimeout(function() {
+          if (!hasReceivedData) {
+            els.waitingMsg.classList.add('visible');
+          }
+        }, 8000);
+      }
+    } else {
+      setConnectionStatus('disconnected');
+    }
+  });
+
+  // Real-time current data
+  db.ref('sensor/current').on('value', function(snap) {
+    const data = snap.val();
+    if (!data) return;
+
+    hasReceivedData = true;
+    if (waitingTimer) { clearTimeout(waitingTimer); waitingTimer = null; }
+    els.waitingMsg.classList.remove('visible');
+    setConnectionStatus('connected');
+
+    updatePpmDisplay(data);
+    addChartPoint(data);
+
+    // Add to history display
+    historyRows.push(Object.assign({}, data));
+    if (historyRows.length > 20) historyRows.shift();
+    renderHistory();
+  });
+
+  // History — load once
+  db.ref('sensor/history').orderByKey().limitToLast(20).once('value', function(snap) {
+    const val = snap.val();
+    if (!val) return;
+
+    const entries = [];
+    // Handle both array and object formats
+    if (Array.isArray(val)) {
+      val.forEach(function(item) { if (item) entries.push(item); });
+    } else {
+      Object.keys(val).forEach(function(key) {
+        if (val[key]) entries.push(val[key]);
+      });
+    }
+
+    if (entries.length > 0) {
+      historyRows = entries.slice(-20);
+      renderHistory();
+
+      // Seed chart with history
+      entries.forEach(function(entry) {
+        const ts = entry.timestamp ? formatTime(entry.timestamp) : '';
+        const ppm = parseFloat(entry.h2_ppm) || 0;
+        chart.data.labels.push(ts);
+        chart.data.datasets[0].data.push(ppm);
+
+        // Stats from history
+        ppmStats.count++;
+        ppmStats.sum += ppm;
+        if (ppm < ppmStats.min) ppmStats.min = ppm;
+        if (ppm > ppmStats.max) ppmStats.max = ppm;
+      });
+
+      // Trim chart
+      while (chart.data.labels.length > MAX_CHART_POINTS) {
+        chart.data.labels.shift();
+        chart.data.datasets[0].data.shift();
+      }
+      chart.update('none');
+
+      // Update stats display
+      els.minPpm.textContent = ppmStats.min === Infinity ? '—' : ppmStats.min.toFixed(1);
+      els.maxPpm.textContent = ppmStats.max === -Infinity ? '—' : ppmStats.max.toFixed(1);
+      els.avgPpm.textContent = ppmStats.count > 0 ? (ppmStats.sum / ppmStats.count).toFixed(1) : '—';
+    }
+  });
+
+})();
+</script>
+
+<script data-pplx-inline-edit>
+(function(){
+  if(window===window.top)return;
+  function inlineAll(orig,clone){
+    if(orig.nodeType!==1)return;
+    try{
+      var cs=getComputedStyle(orig);
+      var t='';
+      for(var i=0;i<cs.length;i++){t+=cs[i]+':'+cs.getPropertyValue(cs[i])+';';}
+      clone.style.cssText=t;
+    }catch(e){}
+    var oc=orig.children,cc=clone.children;
+    for(var j=0;j<oc.length&&j<cc.length;j++){inlineAll(oc[j],cc[j]);}
+  }
+  function stripExternal(clone){
+    var imgs=clone.querySelectorAll('img');
+    for(var i=0;i<imgs.length;i++){
+      var s=imgs[i].getAttribute('src');
+      if(s&&!s.startsWith('data:'))imgs[i].removeAttribute('src');
+    }
+    var all=clone.querySelectorAll('*');
+    for(var i=0;i<all.length;i++){
+      var st=all[i].style.cssText;
+      if(st&&st.indexOf('url(')>=0){
+        all[i].style.cssText=st.replace(/url\(["']?(?!data:)[^)"']*["']?\)/gi,'none');
+      }
+    }
+  }
+  window.addEventListener('message',function(e){
+    if(!e.data||e.data.type!=='INLINE_EDIT_CAPTURE_REQUEST')return;
+    var scrollX=window.scrollX||window.pageXOffset||0;
+    var scrollY=window.scrollY||window.pageYOffset||0;
+    var w=window.innerWidth,h=window.innerHeight;
+    try{
+      var clone=document.documentElement.cloneNode(true);
+      var rm=clone.querySelectorAll('script,link[rel="stylesheet"],style');
+      for(var i=0;i<rm.length;i++){rm[i].remove();}
+      inlineAll(document.documentElement,clone);
+      stripExternal(clone);
+      var html=new XMLSerializer().serializeToString(clone);
+      var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'">'
+        +'<foreignObject width="100%" height="100%">'
+        +'<div xmlns="http://www.w3.org/1999/xhtml" style="width:'+w+'px;height:'+h+'px;overflow:hidden">'
+        +'<div style="transform:translate(-'+scrollX+'px,-'+scrollY+'px);transform-origin:top left">'
+        +html+'</div></div></foreignObject></svg>';
+      var svgUrl='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+      var img=new Image();
+      img.onload=function(){
+        var c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(img,0,0);
+        window.parent.postMessage({type:'INLINE_EDIT_SCREENSHOT_RESULT',dataUrl:c.toDataURL('image/png'),scrollX:scrollX,scrollY:scrollY},'*');
+      };
+      img.onerror=function(){
+        window.parent.postMessage({type:'INLINE_EDIT_SCREENSHOT_RESULT',dataUrl:null,scrollX:scrollX,scrollY:scrollY},'*');
+      };
+      img.src=svgUrl;
+    }catch(err){
+      window.parent.postMessage({type:'INLINE_EDIT_SCREENSHOT_RESULT',dataUrl:null,scrollX:scrollX,scrollY:scrollY},'*');
+    }
+  });
+})();
+</script></body>
+</html>
